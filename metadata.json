@@ -1,0 +1,6 @@
+{
+  "name": "The Lost & Found Detective",
+  "description": "AI-powered multi-agent lost and found platform for campuses and public spaces using Gemini Vision, deterministic matching, and ownership verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

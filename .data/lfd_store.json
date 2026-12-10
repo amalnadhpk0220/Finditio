@@ -1,0 +1,31 @@
+{
+  "profiles": [
+    {
+      "id": "user-maya",
+      "full_name": "Maya Chen",
+      "email": "maya.chen@campus.edu",
+      "role": "student",
+      "created_at": "2026-12-07T12:03:54.258Z"
+    },
+    {
+      "id": "user-liam",
+      "full_name": "Liam Patel",
+      "email": "liam.patel@campus.edu",
+      "role": "student",
+      "created_at": "2026-12-07T20:03:54.258Z"
+    },
+    {
+      "id": "user-admin",
+      "full_name": "Officer Jordan Vance",
+      "email": "security@campus.edu",
+      "role": "admin",
+      "created_at": "2026-12-05T12:03:54.258Z"
+    }
+  ],
+  "reports": [],
+  "report_secrets": [],
+  "matches": [],
+  "claims": [],
+  "notifications": [],
+  "agent_activity": []
+}
