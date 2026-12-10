@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import type { Notification, NotificationType } from '../../src/types.ts';
 
+/**
+ * Notification Detective Agent: constructs typed match, claim, and recovery alert notifications.
+ */
 export function buildNotification(params: {
   userId: string;
   message: string;

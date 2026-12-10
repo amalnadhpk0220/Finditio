@@ -142,7 +142,9 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
       </CursorCard>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-red-950/70 border border-red-700/60 text-sm text-red-200">{error}</div>
+        <div role="alert" className="p-4 rounded-2xl bg-red-950/70 border border-red-700/60 text-sm text-red-200">
+          {error}
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -156,7 +158,7 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
         >
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold tracking-wide uppercase text-slate-300 mb-2">
+              <label htmlFor="rep-photo-input" className="block text-xs font-semibold tracking-wide uppercase text-slate-300 mb-2">
                 Item Photograph
               </label>
               <div className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950/70">
@@ -167,19 +169,25 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <label className="w-full h-full flex flex-col items-center justify-center p-6 text-center cursor-pointer hover:bg-slate-900/70 transition-colors">
-                    <Upload className="w-7 h-7 text-cyan-400 mb-2" strokeWidth={1.5} />
+                  <label
+                    htmlFor="rep-photo-drop"
+                    className="w-full h-full flex flex-col items-center justify-center p-6 text-center cursor-pointer hover:bg-slate-900/70 transition-colors"
+                  >
+                    <Upload className="w-7 h-7 text-cyan-400 mb-2" strokeWidth={1.5} aria-hidden="true" />
                     <span className="text-sm font-semibold text-white">Upload Item Photo</span>
-                    <span className="text-xs text-slate-400 mt-1">PNG or JPG up to 5 MB</span>
-                    <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                    <span className="text-xs text-slate-300 mt-1">PNG or JPG up to 5 MB</span>
+                    <input id="rep-photo-drop" type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
                   </label>
                 )}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <label className="px-3.5 py-1.5 text-xs font-semibold text-slate-200 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 rounded-full cursor-pointer transition-colors">
+                <label
+                  htmlFor="rep-photo-input"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-slate-200 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 rounded-full cursor-pointer transition-colors"
+                >
                   Choose File
-                  <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                  <input id="rep-photo-input" type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
                 </label>
                 {imagePreview && (
                   <button
@@ -218,27 +226,27 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
                   )}
                 </div>
                 <p className="text-slate-300 leading-relaxed">{aiAttributes.summary}</p>
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-slate-400">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-slate-300">
                   <div>
-                    <span className="text-slate-500">Category:</span>{' '}
+                    <span className="text-slate-300">Category:</span>{' '}
                     <span className="font-medium text-slate-100">{aiAttributes.category}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500">Colours:</span>{' '}
+                    <span className="text-slate-300">Colours:</span>{' '}
                     <span className="font-medium text-slate-100">{aiAttributes.colors.join(', ') || '—'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500">Material:</span>{' '}
+                    <span className="text-slate-300">Material:</span>{' '}
                     <span className="font-medium text-slate-100">{aiAttributes.material || '—'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500">Condition:</span>{' '}
+                    <span className="text-slate-300">Condition:</span>{' '}
                     <span className="font-medium text-slate-100">{aiAttributes.condition || '—'}</span>
                   </div>
                 </div>
                 {aiAttributes.features.length > 0 && (
-                  <div className="pt-1 text-slate-400">
-                    <span className="text-slate-500">Features:</span>{' '}
+                  <div className="pt-1 text-slate-300">
+                    <span className="text-slate-300">Features:</span>{' '}
                     <span className="text-slate-200">{aiAttributes.features.join(' · ')}</span>
                   </div>
                 )}
@@ -336,11 +344,11 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
 
             {isFound && (
               <div className="p-4 rounded-xl bg-slate-950/65 border border-cyan-500/30">
-                <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300 mb-1.5">
-                  <Lock className="w-3.5 h-3.5 text-cyan-400" />
+                <label htmlFor="rep-secret" className="flex items-center gap-2 text-xs font-semibold text-cyan-300 mb-1.5">
+                  <Lock className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
                   Confidential Verification Details (Server-Side Only)
-                </div>
-                <p className="text-xs text-slate-400 mb-2.5">
+                </label>
+                <p className="text-xs text-slate-300 mb-2.5">
                   Record contents inside the bag, serial numbers, or hidden marks. Never shown publicly—used only by
                   Verification Detective to prepare ownership questions for claimants.
                 </p>
@@ -350,7 +358,7 @@ export function ReportFormPage({ type, user, onNavigate, onReportCreated }: Repo
                   value={secretDetails}
                   onChange={(e) => setSecretDetails(e.target.value)}
                   placeholder="e.g. Spiral notebook with initials M.C., brass locker key on green ring, TI-84 calculator inside front pocket."
-                  className="w-full px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 bg-slate-950/80 border border-slate-700/80 rounded-xl focus:outline-none focus:border-cyan-400"
+                  className="w-full px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 bg-slate-950/80 border border-slate-700/80 rounded-xl focus:outline-none focus:border-cyan-400"
                 />
               </div>
             )}

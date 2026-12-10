@@ -42,13 +42,13 @@ export const api = {
 
   getMe: () => request<{ profile: Profile }>('/api/auth/me'),
 
-  login: (payload: { email: string; password: string; campus_id?: string }) =>
+  login: (payload: { email: string; password: string }) =>
     request<{ profile: Profile }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
-  register: (payload: { full_name: string; campus_id: string; email: string; password: string }) =>
+  register: (payload: { full_name: string; email: string; password: string }) =>
     request<{ needs_email_confirmation: boolean; profile?: Profile | null; message?: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),

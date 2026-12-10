@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import type { Profile } from '../types';
 
@@ -24,6 +24,17 @@ interface TopNavProps {
 
 export function TopNav({ currentScreen, user, unreadCount, darkTheme = false, onNavigate, onLogout }: TopNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   const navLinks: Array<{ id: Screen; label: string }> = user
     ? [
@@ -68,19 +79,20 @@ export function TopNav({ currentScreen, user, unreadCount, darkTheme = false, on
         </button>
 
         {/* Zone 2: 4-5 single-line nav links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6 text-sm font-medium">
           {navLinks.map((link) => {
             const active = currentScreen === link.id;
             return (
               <button
                 key={link.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleNav(link.id)}
                 className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
                   darkTheme
                     ? active
                       ? 'text-white border-cyan-400'
-                      : 'text-slate-400 border-transparent hover:text-white hover:border-slate-600'
+                      : 'text-slate-300 border-transparent hover:text-white hover:border-slate-600'
                     : active
                       ? 'text-slate-900 border-cyan-600'
                       : 'text-slate-600 border-transparent hover:text-slate-900 hover:border-slate-300'
@@ -123,6 +135,8 @@ export function TopNav({ currentScreen, user, unreadCount, darkTheme = false, on
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-menu"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className={`md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg cursor-pointer ${
               darkTheme ? 'text-slate-200 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
@@ -134,7 +148,9 @@ export function TopNav({ currentScreen, user, unreadCount, darkTheme = false, on
       </div>
 
       {mobileOpen && (
-        <div
+        <nav
+          id="mobile-nav-menu"
+          aria-label="Mobile navigation"
           className={`md:hidden border-t px-4 py-3 space-y-1 ${
             darkTheme ? 'border-slate-800 bg-[#060B16]' : 'border-slate-200 bg-white'
           }`}
@@ -194,7 +210,7 @@ export function TopNav({ currentScreen, user, unreadCount, darkTheme = false, on
               </button>
             )}
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

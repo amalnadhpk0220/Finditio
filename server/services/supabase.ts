@@ -1,7 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 
-dotenv.config();
+if (!process.env.VITEST && process.env.NODE_ENV !== 'test') {
+  dotenv.config({ quiet: true });
+}
 
 export function getSupabaseUrl(): string {
   const url = (process.env.SUPABASE_URL || '').trim();

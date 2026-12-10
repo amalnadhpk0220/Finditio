@@ -10,7 +10,6 @@ interface AuthPageProps {
 export function AuthPage({ onAuthenticated }: AuthPageProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
-  const [campusId, setCampusId] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31,24 +30,18 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     setInfo(null);
     setLoading(true);
     try {
-      const cleanCampusId = campusId.trim();
       if (mode === 'login') {
         const res = await api.login({
           email: email.trim(),
           password,
-          campus_id: cleanCampusId || undefined,
         });
         await onAuthenticated(res.profile);
       } else {
         if (password.length < 6) {
           throw new Error('Password must be at least 6 characters.');
         }
-        if (!cleanCampusId) {
-          throw new Error('Please enter your Campus ID.');
-        }
         const res = await api.register({
           full_name: fullName.trim(),
-          campus_id: cleanCampusId,
           email: email.trim(),
           password,
         });
@@ -80,8 +73,6 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
           onModeChange={handleModeChange}
           fullName={fullName}
           onFullNameChange={setFullName}
-          campusId={campusId}
-          onCampusIdChange={setCampusId}
           email={email}
           onEmailChange={setEmail}
           password={password}

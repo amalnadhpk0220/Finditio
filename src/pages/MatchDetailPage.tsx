@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, MapPin, ShieldAlert } from 'lucide-react';
 import { ItemImage } from '../components/ItemImage';
 import type { Screen } from '../components/TopNav';
 import { MagneticButton } from '@/components/ui/motion-footer';
@@ -144,13 +144,25 @@ export function MatchDetailPage({ match, user, onBack, onNavigate, onClaimSubmit
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="text-xs text-slate-400">
-              Lost Report · {activeMatch.lost_report.reporter_name} · {activeMatch.lost_report.location}
+            <div className="text-xs text-slate-300 flex flex-wrap items-center gap-1.5">
+              <span>Lost Report</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeMatch.lost_report.reporter_name}</span>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeMatch.lost_report.location)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+              >
+                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                {activeMatch.lost_report.location}
+              </a>
             </div>
             <h2 className="text-base font-display font-semibold text-white">{activeMatch.lost_report.item_name}</h2>
             <p className="text-sm text-slate-300 leading-relaxed">{activeMatch.lost_report.description}</p>
             {activeMatch.lost_report.ai_attributes && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 AI Attributes: {activeMatch.lost_report.ai_attributes.category} ·{' '}
                 {activeMatch.lost_report.ai_attributes.colors.join(', ')} ·{' '}
                 {activeMatch.lost_report.ai_attributes.features.slice(0, 3).join(', ')}
@@ -167,15 +179,27 @@ export function MatchDetailPage({ match, user, onBack, onNavigate, onClaimSubmit
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="text-xs text-cyan-400 font-medium">
-              Found Report · {activeMatch.found_report.reporter_name} · {activeMatch.found_report.location}
+            <div className="text-xs text-cyan-300 font-medium flex flex-wrap items-center gap-1.5">
+              <span>Found Report</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeMatch.found_report.reporter_name}</span>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeMatch.found_report.location)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+              >
+                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                {activeMatch.found_report.location}
+              </a>
             </div>
             <h2 className="text-base font-display font-semibold text-white">
               {activeMatch.found_report.item_name}
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">{activeMatch.found_report.description}</p>
             {activeMatch.found_report.ai_attributes && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 AI Attributes: {activeMatch.found_report.ai_attributes.category} ·{' '}
                 {activeMatch.found_report.ai_attributes.colors.join(', ')} ·{' '}
                 {activeMatch.found_report.ai_attributes.features.slice(0, 3).join(', ')}
@@ -269,12 +293,12 @@ export function MatchDetailPage({ match, user, onBack, onNavigate, onClaimSubmit
         ) : (
           <form onSubmit={handleSubmitClaim} className="mt-6 space-y-5">
             {error && (
-              <div className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/60 text-sm text-red-200">
+              <div role="alert" className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/60 text-sm text-red-200">
                 {error}
               </div>
             )}
             {submittedNotice && (
-              <div className="p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-700/60 text-sm text-emerald-200">
+              <div aria-live="polite" className="p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-700/60 text-sm text-emerald-200">
                 Claim submitted! An authorised admin can now review your answers in the Admin Desk.
               </div>
             )}
@@ -291,13 +315,13 @@ export function MatchDetailPage({ match, user, onBack, onNavigate, onClaimSubmit
                   value={answers[idx] ?? ''}
                   onChange={(e) => handleAnswerChange(idx, e.target.value)}
                   placeholder="Enter your specific answer..."
-                  className="w-full px-4 py-2.5 text-sm text-white placeholder:text-slate-500 bg-slate-950/70 border border-slate-700 rounded-xl focus:outline-none focus:border-cyan-400"
+                  className="w-full px-4 py-2.5 text-sm text-white placeholder:text-slate-400 bg-slate-950/70 border border-slate-700 rounded-xl focus:outline-none focus:border-cyan-400"
                 />
               </div>
             ))}
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 Similarity scores never prove ownership on their own; accurate confidential details are required.
               </p>
               {user ? (

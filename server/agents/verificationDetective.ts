@@ -1,5 +1,6 @@
 import { Type } from '@google/genai';
 import type { ClaimReview, Report } from '../../src/types.ts';
+import { isTestEnv } from '../security/middleware.ts';
 import { generateStructuredJson, isGeminiConfigured } from './geminiClient.ts';
 import { tokens } from './textUtils.ts';
 
@@ -74,13 +75,17 @@ function publicTextOf(found: Report): string {
     .join(' ');
 }
 
+/**
+ * Verification Detective Agent: generates 3-4 open-ended ownership verification prompts
+ * from confidential finder notes while strictly preventing secret-keyword leakage.
+ */
 export async function generateQuestions(
   _lost: Report,
   found: Report,
   secretDetails: string | null,
 ): Promise<string[]> {
   const secret = (secretDetails ?? '').trim();
-  if (!secret || !isGeminiConfigured()) {
+  if (isTestEnv() || !secret || !isGeminiConfigured()) {
     return [...STATIC_QUESTIONS];
   }
 
@@ -125,6 +130,10 @@ function keywordCoverage(secret: string, answers: string[]): { cov: number | nul
   return { cov: hit / kw.size, hit, total: kw.size };
 }
 
+/**
+ * Evaluates claimant answers against confidential finder details using keyword coverage,
+ * prompt-injection detection, and advisory Gemini semantic comparison.
+ */
 export async function reviewClaim(
   questions: string[],
   answers: string[],
@@ -160,7 +169,7 @@ export async function reviewClaim(
   const kwSummary = total > 0 ? `${hit} of ${total} confidential keywords appear in the answers.` : '';
   let aiSummary = '';
 
-  if (isGeminiConfigured()) {
+  if (!isTestEnv() && isGeminiConfigured()) {
     const qaLines = questions
       .map((q, idx) => `Q${idx + 1}: ${q}\nA${idx + 1}: ${(answers[idx] ?? '').slice(0, 500)}`)
       .join('\n');

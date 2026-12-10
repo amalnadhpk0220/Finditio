@@ -82,26 +82,28 @@ export function DashboardPage({
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden">
         <div className="bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">My Active Reports</p>
+          <p className="text-xs font-medium text-slate-600">My Active Reports</p>
           <p className="mt-1 text-2xl font-display font-bold tabular-nums text-slate-900">{myReports.length}</p>
         </div>
         <div className="bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Relevant Matches</p>
+          <p className="text-xs font-medium text-slate-600">Relevant Matches</p>
           <p className="mt-1 text-2xl font-display font-bold tabular-nums text-slate-900">{myMatches.length}</p>
         </div>
         <div className="bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Unread Alerts</p>
+          <p className="text-xs font-medium text-slate-600">Unread Alerts</p>
           <p className="mt-1 text-2xl font-display font-bold tabular-nums text-cyan-800">{unreadAlerts.length}</p>
         </div>
       </div>
 
       {/* Top Match Spotlight */}
       {myMatches.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6">
+        <section aria-labelledby="dashboard-matches-heading" className="bg-white border border-slate-200 rounded-xl p-6">
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
-              <h2 className="text-base font-display font-semibold text-slate-900">Your Potential Matches</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 id="dashboard-matches-heading" className="text-base font-display font-semibold text-slate-900">
+                Your Potential Matches
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
                 Pairs identified by Matching Detective with weighted attribute, description, location, and time scoring.
               </p>
             </div>
@@ -154,9 +156,11 @@ export function DashboardPage({
       )}
 
       {/* Reports Directory */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6">
+      <section aria-labelledby="dashboard-reports-heading" className="bg-white border border-slate-200 rounded-xl p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <h2 className="text-base font-display font-semibold text-slate-900">Submitted Reports</h2>
+          <h2 id="dashboard-reports-heading" className="text-base font-display font-semibold text-slate-900">
+            Submitted Reports
+          </h2>
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
             <button
               type="button"
@@ -218,10 +222,10 @@ export function DashboardPage({
                     </div>
                     <h3 className="text-sm font-semibold text-slate-900 mt-0.5 truncate">{report.item_name}</h3>
                     <p className="text-xs text-slate-600 mt-0.5 line-clamp-1">{report.description}</p>
-                    <p className="text-xs text-slate-500 mt-1">{report.location}</p>
+                    <p className="text-xs text-slate-600 mt-1">{report.location}</p>
                   </div>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-slate-400 shrink-0">
+                <span className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
                   {new Date(report.created_at).toLocaleDateString()}
                 </span>
               </div>

@@ -21,6 +21,7 @@ export const MagneticButton = React.forwardRef<HTMLElement, MagneticButtonProps>
 
     useEffect(() => {
       if (typeof window === 'undefined') return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
       const element = localRef.current;
       if (!element) return;
 
@@ -111,6 +112,7 @@ export function CinematicFooter({ onNavigate }: CinematicFooterProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined' || !wrapperRef.current) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -161,22 +163,23 @@ export function CinematicFooter({ onNavigate }: CinematicFooterProps) {
       className="relative h-[86vh] min-h-[560px] w-full"
       style={{ clipPath: 'polygon(0% 0, 100% 0%, 100% 100%, 0 100%)' }}
     >
-      <footer className="fixed bottom-0 left-0 flex h-[86vh] min-h-[560px] w-full flex-col justify-between overflow-hidden cinematic-surface">
+      <footer aria-label="Campus recovery footer" className="fixed bottom-0 left-0 flex h-[86vh] min-h-[560px] w-full flex-col justify-between overflow-hidden cinematic-surface">
         {/* Ambient Light & Grid Background */}
-        <div className="footer-aurora absolute left-1/2 top-1/2 h-[60vh] w-[80vw] -translate-x-1/2 -translate-y-1/2 animate-footer-breathe rounded-[50%] blur-[80px] pointer-events-none z-0" />
-        <div className="footer-bg-grid absolute inset-0 z-0 pointer-events-none" />
+        <div aria-hidden="true" className="footer-aurora absolute left-1/2 top-1/2 h-[60vh] w-[80vw] -translate-x-1/2 -translate-y-1/2 animate-footer-breathe rounded-[50%] blur-[80px] pointer-events-none z-0" />
+        <div aria-hidden="true" className="footer-bg-grid absolute inset-0 z-0 pointer-events-none" />
 
         {/* Giant background text */}
         <div
           ref={giantTextRef}
+          aria-hidden="true"
           className="footer-giant-bg-text absolute -bottom-[4vh] left-1/2 -translate-x-1/2 whitespace-nowrap z-0 pointer-events-none select-none"
         >
           DETECTIVE
         </div>
 
         {/* Diagonal Marquee */}
-        <div className="absolute top-10 left-0 w-full overflow-hidden border-y border-slate-800/80 bg-slate-950/70 backdrop-blur-md py-3.5 z-10 -rotate-2 scale-110 shadow-2xl">
-          <div className="flex w-max animate-footer-scroll-marquee text-xs font-bold tracking-[0.28em] text-slate-400 uppercase">
+        <div aria-hidden="true" className="absolute top-10 left-0 w-full overflow-hidden border-y border-slate-800/80 bg-slate-950/70 backdrop-blur-md py-3.5 z-10 -rotate-2 scale-110 shadow-2xl">
+          <div className="flex w-max animate-footer-scroll-marquee text-xs font-bold tracking-[0.28em] text-slate-300 uppercase">
             <MarqueeItem />
             <MarqueeItem />
           </div>
@@ -241,7 +244,7 @@ export function CinematicFooter({ onNavigate }: CinematicFooterProps) {
 
         {/* Bottom Bar */}
         <div className="relative z-20 w-full pb-7 px-6 md:px-12 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="text-slate-400 text-xs font-medium tracking-wider uppercase order-2 md:order-1">
+          <div className="text-slate-300 text-xs font-medium tracking-wider uppercase order-2 md:order-1">
             © 2026 The Lost &amp; Found Detective
           </div>
 

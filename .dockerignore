@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+.git/
+.data/
+.aistudio/
+.env*
+!.env.example
+*.log
+*.mp4
+*.sqlite
+*.sqlite3
+public/assets/aistudio/
+tests/

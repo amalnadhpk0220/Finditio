@@ -1,4 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { isTestEnv } from '../security/middleware.ts';
+import { LruCache } from '../services/lruCache.ts';
 
 export class GeminiError extends Error {
   status: number;
@@ -12,8 +14,24 @@ export class GeminiError extends Error {
 export const PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
+const geminiResponseCache = new LruCache<Record<string, unknown>>(128, 15 * 60_000);
+
+/**
+ * Returns true if a server-side Gemini API key is configured.
+ */
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+}
+
+/**
+ * Exposes cache statistics and allows resetting the bounded Gemini response cache.
+ */
+export function getGeminiCacheStats() {
+  return geminiResponseCache.stats;
+}
+
+export function clearGeminiCache(): void {
+  geminiResponseCache.clear();
 }
 
 let cachedClient: GoogleGenAI | null = null;
@@ -38,6 +56,9 @@ function getClient(): GoogleGenAI {
   return cachedClient;
 }
 
+/**
+ * Extracts and validates a JSON object from raw Gemini model text output.
+ */
 export function parseJsonObject(text: string | undefined): Record<string, unknown> {
   if (!text || !text.trim()) {
     throw new GeminiError('Gemini returned an empty response.');
@@ -66,6 +87,10 @@ export function parseJsonObject(text: string | undefined): Record<string, unknow
   }
 }
 
+/**
+ * Invokes Gemini `@google/genai` with structured JSON output (`responseSchema`),
+ * wrapped in a bounded SHA-256 `LruCache` so repeated identical requests return in O(1).
+ */
 export async function generateStructuredJson(params: {
   prompt: string;
   schema: Record<string, unknown>;
@@ -73,6 +98,23 @@ export async function generateStructuredJson(params: {
   imageBase64?: string;
   mimeType?: string;
 }): Promise<Record<string, unknown>> {
+  if (isTestEnv()) {
+    throw new GeminiError('External Gemini calls are bypassed during offline deterministic test runs.', 503);
+  }
+
+  const cacheKey = LruCache.sha256Key(
+    params.prompt,
+    params.systemInstruction ?? '',
+    JSON.stringify(params.schema),
+    params.mimeType ?? '',
+    params.imageBase64 ?? '',
+  );
+
+  const cached = geminiResponseCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const client = getClient();
   const models = [PRIMARY_MODEL, FALLBACK_MODEL];
   let lastError = 'No attempt made';
@@ -101,7 +143,9 @@ export async function generateStructuredJson(params: {
           ...(isHydrogen ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
         },
       });
-      return parseJsonObject(response.text);
+      const parsed = parseJsonObject(response.text);
+      geminiResponseCache.set(cacheKey, parsed);
+      return parsed;
     } catch (err) {
       const key = (process.env.GEMINI_API_KEY ?? '').trim();
       let msg = err instanceof Error ? err.message : String(err);

@@ -24,13 +24,14 @@ export function LandingPage({ reports, matches, onNavigate, onSelectMatch }: Lan
         <div className="footer-bg-grid absolute inset-0 pointer-events-none z-0" />
 
         {/* Hero Section */}
-        <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-16">
+        <section aria-labelledby="hero-heading" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center">
               <p className="text-xs font-semibold tracking-[0.2em] uppercase text-cyan-400 mb-3">
                 Campus &amp; Public Space Recovery Platform
               </p>
               <h1
+                id="hero-heading"
                 className="font-display font-extrabold footer-text-glow tracking-tight leading-[1.08] max-w-xl"
                 style={{ fontSize: 'clamp(2.35rem, 4.2vw, 3.75rem)', textWrap: 'balance' }}
               >
@@ -113,12 +114,14 @@ export function LandingPage({ reports, matches, onNavigate, onSelectMatch }: Lan
         </section>
 
         {/* Active Campus Feed & Featured Match */}
-        <section className="relative z-10 border-t border-slate-800/80">
+        <section aria-labelledby="live-feed-heading" className="relative z-10 border-t border-slate-800/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-800/80">
               <div>
-                <h2 className="text-2xl sm:text-3xl font-display font-bold footer-text-glow">Live Campus Feed</h2>
-                <p className="text-sm text-slate-400 mt-1 tabular-nums">
+                <h2 id="live-feed-heading" className="text-2xl sm:text-3xl font-display font-bold footer-text-glow">
+                  Live Campus Feed
+                </h2>
+                <p className="text-sm text-slate-300 mt-1 tabular-nums">
                   {reports.length} active reports · {matches.length} candidate match pairs · {recoveredCount} confirmed
                   recoveries
                 </p>
@@ -136,9 +139,9 @@ export function LandingPage({ reports, matches, onNavigate, onSelectMatch }: Lan
             </div>
 
             {reports.length === 0 ? (
-              <div className="mt-8 p-10 rounded-2xl footer-glass-pill text-center">
+              <div aria-live="polite" className="mt-8 p-10 rounded-2xl footer-glass-pill text-center">
                 <p className="text-base font-semibold text-white">No lost or found reports have been submitted yet.</p>
-                <p className="text-sm text-slate-400 mt-1.5 max-w-lg mx-auto">
+                <p className="text-sm text-slate-300 mt-1.5 max-w-lg mx-auto">
                   Submit a real report with an item photograph to trigger Gemini Vision analysis and live Supabase
                   matching.
                 </p>
@@ -177,7 +180,7 @@ export function LandingPage({ reports, matches, onNavigate, onSelectMatch }: Lan
                       />
                     </div>
                     <div className="p-4 flex-1 flex flex-col">
-                      <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                      <div className="text-xs text-slate-300 flex items-center gap-1.5">
                         <span className="font-semibold text-cyan-300 uppercase tracking-wide">{report.type}</span>
                         <span aria-hidden="true">·</span>
                         <span className="truncate">{report.category}</span>
@@ -188,7 +191,7 @@ export function LandingPage({ reports, matches, onNavigate, onSelectMatch }: Lan
                         {report.item_name}
                       </h3>
                       <p className="mt-1 text-sm text-slate-300 line-clamp-2 flex-1">{report.description}</p>
-                      <p className="mt-3 pt-3 border-t border-slate-800/80 text-xs text-slate-400 truncate">
+                      <p className="mt-3 pt-3 border-t border-slate-800/80 text-xs text-slate-300 truncate">
                         {report.location}
                       </p>
                     </div>

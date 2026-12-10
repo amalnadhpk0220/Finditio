@@ -16,26 +16,45 @@ import type {
   Report,
   ReportStatus,
   ReportType,
-} from '../src/types.ts';
-import { analyzeImage } from './agents/imageDetective.ts';
-import { computeBreakdown, scorePair } from './agents/matchingDetective.ts';
-import { generateQuestions, reviewClaim, STATIC_QUESTIONS } from './agents/verificationDetective.ts';
+} from '../../src/types.ts';
+import { analyzeImage } from '../agents/imageDetective.ts';
+import { computeBreakdown, preFilterCandidatePair, scorePair } from '../agents/matchingDetective.ts';
+import { generateQuestions, reviewClaim, STATIC_QUESTIONS } from '../agents/verificationDetective.ts';
+import { isTestEnv } from '../security/middleware.ts';
+import { redactMatchForViewer, redactReport } from '../security/redactor.ts';
 import { getAdminClient, getAnonClient, getPrivilegedOrUserClient } from './supabase.ts';
+import {
+  confirmTestRecovery,
+  fetchTestAdminOverview,
+  fetchTestNotifications,
+  fetchTestReports,
+  getTestEnrichedMatches,
+  getTestProfileByToken,
+  getTestSingleEnrichedMatch,
+  scanTestMatches,
+  submitTestClaim,
+} from './testStore.ts';
 
 const UPLOAD_DIR = path.resolve(process.cwd(), '.data', 'uploads');
 const activityLog: AgentActivityEvent[] = [];
 const questionCache = new Map<string, string[]>();
 
+/**
+ * Returns recent multi-agent orchestration activity events.
+ */
 export function getAgentActivity(): AgentActivityEvent[] {
   return activityLog;
 }
 
+/**
+ * Clears in-memory orchestration logs and cached verification prompts.
+ */
 export function clearActivityLog(): void {
   activityLog.length = 0;
   questionCache.clear();
 }
 
-function recordActivity(
+export function recordActivity(
   agent: AgentName,
   action: string,
   detail: string,
@@ -120,6 +139,9 @@ export async function uploadReportImage(
   return `/uploads/${filename}`;
 }
 
+/**
+ * Coordinates the Image Detective agent to catalogue physical attributes from an uploaded image.
+ */
 export async function runImageAnalysis(imageBase64: string, mimeType: string): Promise<AiAttributes> {
   try {
     const attrs = await analyzeImage(imageBase64, mimeType);
@@ -231,7 +253,11 @@ async function fetchProfileMap(db: SupabaseClient): Promise<Map<string, Profile>
   return map;
 }
 
-export async function fetchReports(db: SupabaseClient, typeFilter?: ReportType): Promise<Report[]> {
+export async function fetchReports(db: SupabaseClient | null, typeFilter?: ReportType): Promise<Report[]> {
+  if (isTestEnv() || !db) {
+    return fetchTestReports(typeFilter);
+  }
+
   let query = db
     .from('reports')
     .select('id,user_id,type,item_name,category,description,image_path,location,event_time,ai_attributes,status,created_at')
@@ -249,13 +275,16 @@ export async function fetchReports(db: SupabaseClient, typeFilter?: ReportType):
   const profileMap = await fetchProfileMap(db);
   const rows = (data ?? []) as RawReportRow[];
 
-  return Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      image_path: await resolveImageUrl(db, row.image_path),
-      reporter_name: profileMap.get(row.user_id)?.full_name || 'Campus Reporter',
-    })),
+  const hydrated = await Promise.all(
+    rows.map(async (row) =>
+      redactReport({
+        ...row,
+        image_path: await resolveImageUrl(db, row.image_path),
+        reporter_name: profileMap.get(row.user_id)?.full_name || 'Campus Reporter',
+      }),
+    ),
   );
+  return hydrated;
 }
 
 async function readSecretForReport(db: SupabaseClient, reportId: string): Promise<string | null> {
@@ -292,11 +321,20 @@ async function insertNotificationSafe(
   }
 }
 
+/**
+ * Orchestrates candidate pre-filtering, Matching Detective scoring, Verification Detective
+ * prompt generation, and Notification Detective alerts across open lost/found reports.
+ */
 export async function scanMatchesForReport(
-  userDb: SupabaseClient,
+  userDb: SupabaseClient | null,
   reportId?: string,
   accessToken?: string | null,
+  viewer?: Profile | null,
 ): Promise<EnrichedMatch[]> {
+  if (isTestEnv() || !userDb) {
+    return scanTestMatches(reportId, viewer, (agent, action, detail) => recordActivity(agent, action, detail));
+  }
+
   const db = getPrivilegedOrUserClient(accessToken) ?? userDb;
   const minScore = Number(process.env.MIN_MATCH_SCORE ?? '40');
   const notifyMin = Number(process.env.NOTIFY_MIN_SCORE ?? '50');
@@ -321,6 +359,8 @@ export async function scanMatchesForReport(
     for (const candidate of candidates) {
       const lost = source.type === 'lost' ? source : candidate;
       const found = source.type === 'found' ? source : candidate;
+
+      if (!preFilterCandidatePair(lost, found)) continue;
 
       const existing = existingMatches.find(
         (m) => m.lost_report_id === lost.id && m.found_report_id === found.id,
@@ -425,33 +465,14 @@ export async function scanMatchesForReport(
     );
   }
 
-  return getEnrichedMatches(db);
+  return getEnrichedMatches(db, viewer);
 }
 
-function redactClaimForViewer(claim: Claim, viewer?: Profile | null): Claim {
-  if (viewer && (viewer.role === 'admin' || viewer.id === claim.claimant_id)) {
-    return claim;
+export async function getEnrichedMatches(db: SupabaseClient | null, viewer?: Profile | null): Promise<EnrichedMatch[]> {
+  if (isTestEnv() || !db) {
+    return getTestEnrichedMatches(viewer);
   }
-  return {
-    id: claim.id,
-    match_id: claim.match_id,
-    claimant_id: claim.claimant_id,
-    claimant_name: claim.claimant_name,
-    questions: claim.questions,
-    answers: [],
-    ai_review: {
-      status: claim.ai_review.status,
-      consistent: null,
-      flags: [],
-      summary: 'Submitted for confidential admin review.',
-    },
-    status: claim.status,
-    created_at: claim.created_at,
-    updated_at: claim.updated_at,
-  };
-}
 
-export async function getEnrichedMatches(db: SupabaseClient, viewer?: Profile | null): Promise<EnrichedMatch[]> {
   const [reports, matchRes, claimRes, profileMap] = await Promise.all([
     fetchReports(db),
     db
@@ -480,32 +501,40 @@ export async function getEnrichedMatches(db: SupabaseClient, viewer?: Profile | 
 
     const { breakdown } = computeBreakdown(lost, found);
     const rawClaim = claims.find((c) => c.match_id === m.id) ?? null;
-    const claim = rawClaim ? redactClaimForViewer(rawClaim, viewer) : null;
     const cachedQs = questionCache.get(m.id);
     const questions =
       (rawClaim?.questions.length ? rawClaim.questions : undefined) ??
       cachedQs ??
       [...STATIC_QUESTIONS];
 
-    out.push({
-      ...m,
-      score: Number(m.score),
-      breakdown,
-      questions,
-      lost_report: lost,
-      found_report: found,
-      claim,
-    });
+    out.push(
+      redactMatchForViewer(
+        {
+          ...m,
+          score: Number(m.score),
+          breakdown,
+          questions,
+          lost_report: lost,
+          found_report: found,
+          claim: rawClaim,
+        },
+        viewer,
+      ),
+    );
   }
 
   return out;
 }
 
 export async function getSingleEnrichedMatch(
-  db: SupabaseClient,
+  db: SupabaseClient | null,
   matchId: string,
   viewer?: Profile | null,
 ): Promise<EnrichedMatch | null> {
+  if (isTestEnv() || !db) {
+    return getTestSingleEnrichedMatch(matchId, viewer);
+  }
+
   const matches = await getEnrichedMatches(db, viewer);
   const match = matches.find((m) => m.id === matchId);
   if (!match) return null;
@@ -519,12 +548,25 @@ export async function getSingleEnrichedMatch(
   return match;
 }
 
+/**
+ * Evaluates and stores an ownership claim via Verification Detective and dispatches notifications.
+ */
 export async function submitOwnershipClaim(params: {
-  db: SupabaseClient;
+  db: SupabaseClient | null;
   matchId: string;
   claimant: Profile;
   answers: string[];
 }): Promise<Claim> {
+  if (isTestEnv() || !params.db) {
+    const claim = await submitTestClaim({
+      matchId: params.matchId,
+      claimant: params.claimant,
+      answers: params.answers,
+    });
+    recordActivity('Verification Detective', 'Evaluated ownership claim', claim.ai_review.summary);
+    return claim;
+  }
+
   const match = await getSingleEnrichedMatch(params.db, params.matchId);
   if (!match) throw new Error('NOT_FOUND: Match not found.');
   if (match.status === 'recovered') throw new Error('CONFLICT: This item has already been recovered.');
@@ -564,7 +606,6 @@ export async function submitOwnershipClaim(params: {
   await writer.from('matches').update({ status: 'claim_submitted' }).eq('id', match.id);
   await writer.from('reports').update({ status: 'claimed' }).eq('id', match.lost_report_id);
 
-  // Notify admins & finder
   const profileMap = await fetchProfileMap(writer);
   for (const p of profileMap.values()) {
     if (p.role === 'admin') {
@@ -600,13 +641,27 @@ export async function submitOwnershipClaim(params: {
   return normalizeClaimRow(inserted as RawClaimRow, profileMap);
 }
 
+/**
+ * Applies an authorised administrator recovery decision (approve or reject) to a claim and linked reports.
+ */
 export async function confirmClaimRecovery(params: {
-  db: SupabaseClient;
+  db: SupabaseClient | null;
   claimId: string;
   admin: Profile;
   decision: 'approve' | 'reject';
   note?: string;
 }): Promise<Claim> {
+  if (isTestEnv() || !params.db) {
+    const updated = confirmTestRecovery({
+      claimId: params.claimId,
+      admin: params.admin,
+      decision: params.decision,
+      note: params.note,
+    });
+    recordActivity('Central Orchestrator', `Recovery ${params.decision}`, `Admin ${params.admin.full_name} updated claim ${params.claimId}.`);
+    return updated;
+  }
+
   if (params.admin.role !== 'admin') {
     throw new Error('FORBIDDEN: This action requires an admin account.');
   }
@@ -707,15 +762,20 @@ export async function confirmClaimRecovery(params: {
   return normalizeClaimRow(updated as RawClaimRow, profileMap);
 }
 
-export async function fetchAdminOverview(db: SupabaseClient): Promise<{
+export async function fetchAdminOverview(db: SupabaseClient | null, admin?: Profile): Promise<{
   claims: Array<Claim & { match: EnrichedMatch | null; secret_details: string | null }>;
   reports: Report[];
   matches: EnrichedMatch[];
 }> {
+  if (isTestEnv() || !db) {
+    if (!admin) throw new Error('FORBIDDEN: Admin required');
+    return fetchTestAdminOverview(admin);
+  }
+
   const reader = getAdminClient() ?? db;
   const [reports, matches, claimRes, secretRes, profileMap] = await Promise.all([
     fetchReports(reader),
-    getEnrichedMatches(reader),
+    getEnrichedMatches(reader, admin),
     reader
       .from('claims')
       .select('id,match_id,claimant_id,answers,status,created_at,updated_at')
@@ -744,6 +804,10 @@ export async function fetchAdminOverview(db: SupabaseClient): Promise<{
 }
 
 export async function verifyBearerToken(token: string): Promise<Profile | null> {
+  if (isTestEnv()) {
+    return getTestProfileByToken(token);
+  }
+
   const anon = getAnonClient();
   const { data, error } = await anon.auth.getUser(token);
   const sbUser = !error ? data.user : null;
@@ -757,10 +821,8 @@ export async function verifyBearerToken(token: string): Promise<Profile | null> 
     .limit(1)
     .maybeSingle();
 
-  const campusId = (sbUser.user_metadata?.campus_id as string | undefined)?.trim() || undefined;
-
   if (existing) {
-    return { ...(existing as Profile), campus_id: campusId };
+    return existing as Profile;
   }
 
   const fallbackName =
@@ -782,19 +844,22 @@ export async function verifyBearerToken(token: string): Promise<Profile | null> 
     .select('id,full_name,email,role,created_at')
     .single();
 
-  if (created) return { ...(created as Profile), campus_id: campusId };
+  if (created) return created as Profile;
 
   return {
     id: sbUser.id,
     full_name: fallbackName,
     email: sbUser.email ?? '',
-    campus_id: campusId,
     role: 'user',
     created_at: new Date().toISOString(),
   };
 }
 
-export async function fetchNotificationsForUser(db: SupabaseClient, userId: string): Promise<Notification[]> {
+export async function fetchNotificationsForUser(db: SupabaseClient | null, userId: string): Promise<Notification[]> {
+  if (isTestEnv() || !db) {
+    return fetchTestNotifications(userId);
+  }
+
   const { data, error } = await db
     .from('notifications')
     .select('id,user_id,message,type,related_match_id,is_read,created_at')

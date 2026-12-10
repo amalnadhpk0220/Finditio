@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FormEvent } from 'react';
-import { ArrowRight, BadgeCheck, CheckCircle2, Lock, Mail, User } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, Mail, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const vertexSmokeySource = `
@@ -127,6 +127,8 @@ export function SmokeyBackground({
     const [r, g, b] = hexToRgb(color);
     gl.uniform3f(uColorLocation, r, g, b);
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
 
     const render = () => {
@@ -138,7 +140,7 @@ export function SmokeyBackground({
       }
       gl.viewport(0, 0, width, height);
 
-      const currentTime = (Date.now() - startTime) / 1000;
+      const currentTime = prefersReducedMotion ? 0.5 : (Date.now() - startTime) / 1000;
       const { x, y } = mousePosRef.current;
 
       gl.uniform2f(iResolutionLocation, width, height);
@@ -150,7 +152,9 @@ export function SmokeyBackground({
       );
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      rafId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -166,12 +170,16 @@ export function SmokeyBackground({
       }
     };
 
-    window.addEventListener('pointermove', handlePointerMove);
+    if (!prefersReducedMotion) {
+      window.addEventListener('pointermove', handlePointerMove);
+    }
     render();
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('pointermove', handlePointerMove);
+      if (!prefersReducedMotion) {
+        window.removeEventListener('pointermove', handlePointerMove);
+      }
     };
   }, [color]);
 
@@ -184,7 +192,12 @@ export function SmokeyBackground({
         className,
       )}
     >
-      <canvas ref={canvasRef} className="w-full h-full block" />
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label="Interactive animated wave backdrop"
+        className="w-full h-full block"
+      />
       <div className={`absolute inset-0 ${finalBlurClass} bg-[#060B16]/25`} />
     </div>
   );
@@ -195,8 +208,6 @@ export interface LoginFormProps {
   onModeChange: (mode: 'login' | 'register') => void;
   fullName: string;
   onFullNameChange: (val: string) => void;
-  campusId: string;
-  onCampusIdChange: (val: string) => void;
   email: string;
   onEmailChange: (val: string) => void;
   password: string;
@@ -212,8 +223,6 @@ export function LoginForm({
   onModeChange,
   fullName,
   onFullNameChange,
-  campusId,
-  onCampusIdChange,
   email,
   onEmailChange,
   password,
@@ -256,18 +265,23 @@ export function LoginForm({
         </h1>
         <p className="mt-1.5 text-sm text-slate-300">
           {isRegister
-            ? 'Register with your Campus ID to report and recover lost items.'
+            ? 'Register an account to report and recover lost items.'
             : 'Sign in to submit reports, verify ownership, and track alerts.'}
         </p>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-red-950/75 border border-red-700/60 text-sm text-red-200">{error}</div>
+        <div role="alert" className="p-3.5 rounded-xl bg-red-950/75 border border-red-700/60 text-sm text-red-200">
+          {error}
+        </div>
       )}
 
       {info && (
-        <div className="p-3.5 rounded-xl bg-emerald-950/75 border border-emerald-700/60 text-sm text-emerald-100 flex items-start gap-2.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div
+          aria-live="polite"
+          className="p-3.5 rounded-xl bg-emerald-950/75 border border-emerald-700/60 text-sm text-emerald-100 flex items-start gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{info}</span>
         </div>
       )}
@@ -293,25 +307,6 @@ export function LoginForm({
             </label>
           </div>
         )}
-
-        <div className="relative z-0">
-          <input
-            type="text"
-            id="floating_campus_id"
-            value={campusId}
-            onChange={(e) => onCampusIdChange(e.target.value)}
-            className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-slate-500/70 appearance-none focus:outline-none focus:ring-0 focus:border-cyan-400 peer font-mono [color-scheme:dark]"
-            placeholder=" "
-            required={isRegister}
-          />
-          <label
-            htmlFor="floating_campus_id"
-            className="pointer-events-none absolute text-sm text-slate-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-cyan-400 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
-          >
-            <BadgeCheck className="inline-block mr-2 -mt-0.5" size={15} />
-            {isRegister ? 'Campus ID' : 'Campus ID (Optional)'}
-          </label>
-        </div>
 
         <div className="relative z-0">
           <input
@@ -362,7 +357,7 @@ export function LoginForm({
         </button>
       </form>
 
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-slate-300">
         {isRegister ? 'Already have a campus account? ' : "Don't have an account? "}
         <button
           type="button"

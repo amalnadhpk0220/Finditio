@@ -1,17 +1,81 @@
 import { Type } from '@google/genai';
 import type { MatchBreakdown, Report } from '../../src/types.ts';
+import { isTestEnv } from '../security/middleware.ts';
 import { generateStructuredJson, isGeminiConfigured } from './geminiClient.ts';
 import { baseColors, categorySimilarity, overlap, tokens } from './textUtils.ts';
 
 const NEUTRAL = 0.35;
 const DEFAULT_WEIGHTS: [number, number, number, number] = [35, 30, 20, 15];
+const EARTH_RADIUS_KM = 6371;
+const MAX_CANDIDATE_DISTANCE_KM = 25;
+const MAX_TIME_GAP_HOURS = 24 * 45;
 
+/**
+ * Computes great-circle distance in kilometers between two WGS84 coordinates using the Haversine formula.
+ */
+export function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Deterministically pre-filters candidate lost/found pairs before scoring or LLM invocation
+ * using spatial Haversine distance (when coordinates exist), timestamp windows, and category incompatibility.
+ */
+export function preFilterCandidatePair(lost: Report, found: Report): boolean {
+  if (
+    typeof lost.latitude === 'number' &&
+    typeof lost.longitude === 'number' &&
+    typeof found.latitude === 'number' &&
+    typeof found.longitude === 'number'
+  ) {
+    if (haversineDistanceKm(lost.latitude, lost.longitude, found.latitude, found.longitude) > MAX_CANDIDATE_DISTANCE_KM) {
+      return false;
+    }
+  }
+
+  const tl = parseTime(lost.event_time);
+  const tf = parseTime(found.event_time);
+  if (tl && tf) {
+    const gapHours = Math.abs(tf.getTime() - tl.getTime()) / 3_600_000;
+    if (gapHours > MAX_TIME_GAP_HOURS) {
+      return false;
+    }
+  }
+
+  const lostCat = lost.ai_attributes?.category || lost.category;
+  const foundCat = found.ai_attributes?.category || found.category;
+  if (lostCat && foundCat && lostCat.toLowerCase() !== 'unknown' && foundCat.toLowerCase() !== 'unknown') {
+    const catSim = categorySimilarity(lostCat, foundCat);
+    if (catSim !== null && catSim === 0) {
+      const descSim = descriptionSimilarity(lost, found);
+      if (descSim === null || descSim < 0.25) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Returns normalized scoring weights (default: 35% attributes, 30% description, 20% location, 15% time).
+ */
 export function getWeights(): { attributes: number; description: number; location: number; time: number } {
   const raw = process.env.MATCH_WEIGHTS || '';
   let vals: [number, number, number, number] = DEFAULT_WEIGHTS;
   if (raw) {
     const parsed = raw.split(',').map((x) => Number(x.trim()));
-    if (parsed.length === 4 && parsed.every((v) => Number.isFinite(v) && v >= 0) && parsed.reduce((a, b) => a + b, 0) > 0) {
+    if (
+      parsed.length === 4 &&
+      parsed.every((v) => Number.isFinite(v) && v >= 0) &&
+      parsed.reduce((a, b) => a + b, 0) > 0
+    ) {
       vals = [parsed[0], parsed[1], parsed[2], parsed[3]];
     }
   }
@@ -30,6 +94,9 @@ function parseTime(v: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * Computes visual and structured attribute similarity (category, colour palette, physical features).
+ */
 export function attributeSimilarity(lost: Report, found: Report): {
   score: number;
   detail: { category: number | null; colors: number | null; features: number | null };
@@ -85,13 +152,31 @@ export function attributeSimilarity(lost: Report, found: Report): {
   };
 }
 
+/**
+ * Computes lexical description similarity using Jaccard + containment token overlap.
+ */
 export function descriptionSimilarity(lost: Report, found: Report): number | null {
   const textTokens = (r: Report) =>
     tokens(`${r.item_name ?? ''} ${r.description ?? ''} ${r.ai_attributes?.summary ?? ''}`);
   return overlap(textTokens(lost), textTokens(found));
 }
 
+/**
+ * Computes campus location similarity via Haversine coordinates (when available) or building token matching.
+ */
 export function locationSimilarity(lost: Report, found: Report): number | null {
+  if (
+    typeof lost.latitude === 'number' &&
+    typeof lost.longitude === 'number' &&
+    typeof found.latitude === 'number' &&
+    typeof found.longitude === 'number'
+  ) {
+    const distKm = haversineDistanceKm(lost.latitude, lost.longitude, found.latitude, found.longitude);
+    if (distKm <= 0.1) return 1.0;
+    if (distKm >= 5.0) return 0.0;
+    return Number((1 - distKm / 5.0).toFixed(3));
+  }
+
   const a = tokens(lost.location);
   const b = tokens(found.location);
   if (!a.size || !b.size) return null;
@@ -106,6 +191,9 @@ export function locationSimilarity(lost: Report, found: Report): number | null {
   return s;
 }
 
+/**
+ * Computes temporal proximity between the time lost and time found.
+ */
 export function timeSimilarity(lost: Report, found: Report): { score: number | null; gapHours: number | null } {
   const tl = parseTime(lost.event_time);
   const tf = parseTime(found.event_time);
@@ -211,6 +299,9 @@ async function aiExplanation(
   return text ? text.slice(0, 600) : null;
 }
 
+/**
+ * Computes the deterministic 0–100 weighted similarity breakdown for a lost and found report pair.
+ */
 export function computeBreakdown(lost: Report, found: Report): {
   score: number;
   breakdown: MatchBreakdown;
@@ -233,7 +324,8 @@ export function computeBreakdown(lost: Report, found: Report): {
     time: tim === null ? NEUTRAL : tim,
   };
 
-  let score = 100 * (used.attributes * w.attributes + used.description * w.description + used.location * w.location + used.time * w.time);
+  let score =
+    100 * (used.attributes * w.attributes + used.description * w.description + used.location * w.location + used.time * w.time);
   score = Math.max(0, Math.min(100, score));
 
   const missingData: string[] = [];
@@ -268,6 +360,10 @@ export function computeBreakdown(lost: Report, found: Report): {
   };
 }
 
+/**
+ * Matching Detective Agent: scores a lost/found report pair deterministically and generates a human-readable explanation
+ * (cached via Gemini when configured and threshold met, falling back gracefully to deterministic narrative).
+ */
 export async function scorePair(
   lost: Report,
   found: Report,
@@ -276,7 +372,7 @@ export async function scorePair(
 
   let explanation = templateText;
   const minScore = Number(process.env.MIN_MATCH_SCORE ?? '40');
-  if (process.env.EXPLAIN_WITH_AI !== '0' && isGeminiConfigured() && score >= minScore) {
+  if (!isTestEnv() && process.env.EXPLAIN_WITH_AI !== '0' && isGeminiConfigured() && score >= minScore) {
     try {
       const aiText = await aiExplanation(lost, found, score, comp, attrDetail, gapHours);
       if (aiText) {

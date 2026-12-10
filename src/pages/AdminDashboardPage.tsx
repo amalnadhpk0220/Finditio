@@ -116,7 +116,9 @@ export function AdminDashboardPage({ user, onNavigate, onActionComplete }: Admin
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">{error}</div>
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
+          {error}
+        </div>
       )}
 
       {loading ? (
@@ -143,10 +145,14 @@ export function AdminDashboardPage({ user, onNavigate, onActionComplete }: Admin
                   : 'AI Advice: Needs Manual Check';
 
             return (
-              <section key={claim.id} className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+              <section
+                key={claim.id}
+                aria-labelledby={`claim-heading-${claim.id}`}
+                className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
                   <div>
-                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                    <div className="text-xs text-slate-600 flex flex-wrap items-center gap-2">
                       <span className="font-mono font-semibold text-slate-800">{claim.id.slice(0, 8)}</span>
                       <span aria-hidden="true">·</span>
                       <span className="capitalize font-semibold text-cyan-800">
@@ -155,7 +161,7 @@ export function AdminDashboardPage({ user, onNavigate, onActionComplete }: Admin
                       <span aria-hidden="true">·</span>
                       <span>{consistencyLabel}</span>
                     </div>
-                    <h2 className="text-lg font-display font-bold text-slate-900 mt-1">
+                    <h2 id={`claim-heading-${claim.id}`} className="text-lg font-display font-bold text-slate-900 mt-1">
                       Claimant: {claim.claimant_name}
                       {claim.claimant_email ? ` (${claim.claimant_email})` : ''}
                     </h2>
@@ -225,7 +231,11 @@ export function AdminDashboardPage({ user, onNavigate, onActionComplete }: Admin
 
                     {isPending ? (
                       <div className="pt-3 space-y-3">
+                        <label htmlFor={`admin-note-${claim.id}`} className="block text-xs font-semibold text-slate-700">
+                          Verification Note (Optional)
+                        </label>
                         <input
+                          id={`admin-note-${claim.id}`}
                           type="text"
                           value={notes[claim.id] ?? ''}
                           onChange={(e) => setNotes((prev) => ({ ...prev, [claim.id]: e.target.value }))}

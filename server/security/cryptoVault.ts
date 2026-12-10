@@ -3,7 +3,6 @@ import type { Request, Response } from 'express';
 
 export const SESSION_COOKIE_NAME = 'lfd_session';
 
-// Ephemeral in-memory 256-bit fallback key when SESSION_SECRET env var is unset
 const EPHEMERAL_SESSION_KEY = crypto.randomBytes(32);
 
 function getSessionKey(): Buffer {
@@ -20,6 +19,9 @@ export interface SealedSessionPayload {
   expires_at?: number;
 }
 
+/**
+ * Encrypts a session payload using AES-256-GCM authenticated encryption.
+ */
 export function sealSessionPayload(payload: SealedSessionPayload): string {
   const key = getSessionKey();
   const iv = crypto.randomBytes(12);
@@ -30,6 +32,9 @@ export function sealSessionPayload(payload: SealedSessionPayload): string {
   return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
 }
 
+/**
+ * Verifies and decrypts an AES-256-GCM sealed session cookie payload.
+ */
 export function unsealSessionPayload(token: string): SealedSessionPayload | null {
   try {
     const parts = token.split('.');
@@ -108,22 +113,4 @@ export function clearSessionCookie(req: Request, res: Response): void {
     attrs.push('Secure', 'Partitioned');
   }
   res.append('Set-Cookie', attrs.join('; '));
-}
-
-export function sanitizeErrorMessage(raw: string): string {
-  let msg = raw || 'An unexpected error occurred.';
-  const secrets = [
-    process.env.GEMINI_API_KEY,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    process.env.SUPABASE_PUBLISHABLE_KEY,
-    process.env.SUPABASE_URL,
-    process.env.SESSION_SECRET,
-  ];
-  for (const s of secrets) {
-    const trimmed = (s || '').trim();
-    if (trimmed.length >= 6) {
-      msg = msg.replaceAll(trimmed, '[redacted]');
-    }
-  }
-  return msg.replace(/https?:\/\/[a-z0-9-]+\.supabase\.co/gi, '[database-host]');
 }

@@ -109,6 +109,13 @@ export default function App() {
         isDarkTheme ? 'cinematic-surface text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-cyan-400 focus:text-slate-950 focus:font-bold focus:text-xs"
+      >
+        Skip to main content
+      </a>
+
       <TopNav
         currentScreen={screen}
         user={user}
@@ -119,7 +126,7 @@ export default function App() {
       />
 
       {isLanding ? (
-        <main className="flex-1">
+        <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <LandingPage
             reports={reports}
             matches={matches}
@@ -128,7 +135,7 @@ export default function App() {
           />
         </main>
       ) : isAuthView ? (
-        <main className="flex-1">
+        <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <AuthPage onAuthenticated={handleAuthenticated} />
         </main>
       ) : (
@@ -139,7 +146,7 @@ export default function App() {
               <div className="footer-bg-grid fixed inset-0 pointer-events-none z-0" />
             </>
           )}
-          <main className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">
+          <main id="main-content" tabIndex={-1} className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 focus:outline-none">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-8 min-w-0">
                 {screen === 'dashboard' && user && (

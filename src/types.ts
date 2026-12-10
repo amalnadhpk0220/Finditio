@@ -4,7 +4,6 @@ export interface Profile {
   id: string;
   full_name: string;
   email: string;
-  campus_id?: string;
   role: UserRole;
   created_at: string;
 }
@@ -35,6 +34,8 @@ export interface Report {
   image_path: string;
   location: string;
   event_time: string;
+  latitude?: number;
+  longitude?: number;
   ai_attributes: AiAttributes | null;
   status: ReportStatus;
   created_at: string;

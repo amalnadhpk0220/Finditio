@@ -17,10 +17,12 @@ export function NotificationsPage({ notifications, onRefresh, onSelectMatch }: N
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
+    <section aria-labelledby="notifications-heading" className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
       <div className="pb-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-slate-900">Notifications</h1>
+          <h1 id="notifications-heading" className="text-2xl font-display font-bold text-slate-900">
+            Notifications
+          </h1>
           <p className="text-sm text-slate-600 mt-1">
             Alerts from Notification Detective for potential matches, claim reviews, and confirmed recoveries.
           </p>
@@ -31,28 +33,28 @@ export function NotificationsPage({ notifications, onRefresh, onSelectMatch }: N
             onClick={() => markRead()}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <CheckCheck className="w-4 h-4" />
+            <CheckCheck className="w-4 h-4" aria-hidden="true" />
             Mark All Read ({unreadCount})
           </button>
         )}
       </div>
 
       {notifications.length === 0 ? (
-        <div className="py-12 text-center">
-          <Bell className="w-8 h-8 text-slate-300 mx-auto mb-2" strokeWidth={1.5} />
+        <div aria-live="polite" className="py-12 text-center">
+          <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2" strokeWidth={1.5} aria-hidden="true" />
           <p className="text-sm text-slate-600">No notifications yet for this account.</p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div aria-live="polite" className="divide-y divide-slate-100">
           {notifications.map((n) => (
             <div
               key={n.id}
               className={`py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                n.is_read ? 'opacity-75' : ''
+                n.is_read ? 'opacity-85' : ''
               }`}
             >
               <div className="min-w-0">
-                <div className="text-xs text-slate-500 flex items-center gap-2">
+                <div className="text-xs text-slate-600 flex items-center gap-2">
                   <span className="font-semibold text-cyan-800 capitalize">{n.type.replace('_', ' ')}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums">
@@ -100,6 +102,6 @@ export function NotificationsPage({ notifications, onRefresh, onSelectMatch }: N
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
