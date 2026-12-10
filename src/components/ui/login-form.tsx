@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, Lock, Mail, User } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, Mail, Shield, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const vertexSmokeySource = `
@@ -203,9 +203,11 @@ export function SmokeyBackground({
   );
 }
 
+export type AuthMode = 'login' | 'register' | 'admin';
+
 export interface LoginFormProps {
-  mode: 'login' | 'register';
-  onModeChange: (mode: 'login' | 'register') => void;
+  mode: AuthMode;
+  onModeChange: (mode: AuthMode) => void;
   fullName: string;
   onFullNameChange: (val: string) => void;
   email: string;
@@ -233,6 +235,7 @@ export function LoginForm({
   onSubmit,
 }: LoginFormProps) {
   const isRegister = mode === 'register';
+  const isAdmin = mode === 'admin';
 
   return (
     <div className="w-full max-w-md p-7 sm:p-9 space-y-6 bg-[#070E1C]/65 backdrop-blur-xl rounded-2xl border border-white/15 shadow-2xl">
@@ -242,7 +245,7 @@ export function LoginForm({
             type="button"
             onClick={() => onModeChange('login')}
             className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
-              !isRegister ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'
+              mode === 'login' ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'
             }`}
           >
             Sign In
@@ -260,13 +263,21 @@ export function LoginForm({
       </div>
 
       <div className="text-center">
+        {isAdmin && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-xs font-semibold text-cyan-300 mb-3">
+            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+            Authorised Recovery Desk
+          </div>
+        )}
         <h1 className="text-3xl font-display font-extrabold footer-text-glow tracking-tight">
-          {isRegister ? 'Create Campus Account' : 'Welcome Back'}
+          {isAdmin ? 'Admin Portal Login' : isRegister ? 'Create Campus Account' : 'Welcome Back'}
         </h1>
         <p className="mt-1.5 text-sm text-slate-300">
-          {isRegister
-            ? 'Register an account to report and recover lost items.'
-            : 'Sign in to submit reports, verify ownership, and track alerts.'}
+          {isAdmin
+            ? 'Sign in with administrator credentials to verify claims and confirm recoveries.'
+            : isRegister
+              ? 'Register an account to report and recover lost items.'
+              : 'Sign in to submit reports, verify ownership, and track alerts.'}
         </p>
       </div>
 
@@ -307,6 +318,8 @@ export function LoginForm({
             </label>
           </div>
         )}
+
+
 
         <div className="relative z-0">
           <input
@@ -352,21 +365,40 @@ export function LoginForm({
           disabled={loading}
           className="group w-full flex items-center justify-center py-3 px-4 bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 rounded-full text-slate-950 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950 focus:ring-cyan-400 transition-all duration-300 cursor-pointer"
         >
-          {loading ? 'Please wait...' : isRegister ? 'Create Account' : 'Sign In'}
+          {loading
+            ? 'Please wait...'
+            : isAdmin
+              ? 'Sign In to Admin Portal'
+              : isRegister
+                ? 'Create Account'
+                : 'Sign In'}
           <ArrowRight className="ml-2 h-4 w-4 transform group-hover:translate-x-1 transition-transform" />
         </button>
       </form>
 
-      <p className="text-center text-xs text-slate-300">
-        {isRegister ? 'Already have a campus account? ' : "Don't have an account? "}
-        <button
-          type="button"
-          onClick={() => onModeChange(isRegister ? 'login' : 'register')}
-          className="font-semibold text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
-        >
-          {isRegister ? 'Sign In' : 'Create Account'}
-        </button>
-      </p>
+      <div className="space-y-3 pt-1">
+        <p className="text-center text-xs text-slate-300">
+          {isRegister ? 'Already have a campus account? ' : "Don't have an account? "}
+          <button
+            type="button"
+            onClick={() => onModeChange(isRegister ? 'login' : 'register')}
+            className="font-semibold text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
+          >
+            {isRegister ? 'Sign In' : 'Create Account'}
+          </button>
+        </p>
+
+        <div className="pt-3 border-t border-white/10 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={() => onModeChange(isAdmin ? 'login' : 'admin')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-cyan-300 transition cursor-pointer"
+          >
+            <Shield className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            {isAdmin ? 'Return to Standard User Sign In' : 'Admin Portal Login'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

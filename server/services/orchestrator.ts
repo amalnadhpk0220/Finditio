@@ -31,6 +31,7 @@ import {
   getTestEnrichedMatches,
   getTestProfileByToken,
   getTestSingleEnrichedMatch,
+  getTestCampusWhitelist,
   scanTestMatches,
   submitTestClaim,
 } from './testStore.ts';
@@ -766,10 +767,12 @@ export async function fetchAdminOverview(db: SupabaseClient | null, admin?: Prof
   claims: Array<Claim & { match: EnrichedMatch | null; secret_details: string | null }>;
   reports: Report[];
   matches: EnrichedMatch[];
+  whitelist: Array<{ campus_id: string; full_name: string; created_at: string }>;
 }> {
   if (isTestEnv() || !db) {
     if (!admin) throw new Error('FORBIDDEN: Admin required');
-    return fetchTestAdminOverview(admin);
+    const testAdmin = fetchTestAdminOverview(admin);
+    return { ...testAdmin, whitelist: getTestCampusWhitelist() };
   }
 
   const reader = getAdminClient() ?? db;
@@ -783,6 +786,21 @@ export async function fetchAdminOverview(db: SupabaseClient | null, admin?: Prof
     reader.from('report_secrets').select('report_id,secret_details'),
     fetchProfileMap(reader),
   ]);
+
+  let whitelist: Array<{ campus_id: string; full_name: string; created_at: string }> = [];
+  try {
+    const whitelistRes = await reader
+      .from('campus_whitelist')
+      .select('campus_id,full_name,created_at')
+      .order('created_at', { ascending: false });
+    if (!whitelistRes.error && Array.isArray(whitelistRes.data)) {
+      whitelist = whitelistRes.data;
+    } else {
+      whitelist = getTestCampusWhitelist();
+    }
+  } catch {
+    whitelist = getTestCampusWhitelist();
+  }
 
   const secretByReport = new Map<string, string>();
   for (const s of (secretRes.data ?? []) as Array<{ report_id: string; secret_details: string }>) {
@@ -800,7 +818,7 @@ export async function fetchAdminOverview(db: SupabaseClient | null, admin?: Prof
     };
   });
 
-  return { claims, reports, matches };
+  return { claims, reports, matches, whitelist };
 }
 
 export async function verifyBearerToken(token: string): Promise<Profile | null> {

@@ -5,6 +5,7 @@ import type { Profile } from '../types';
 export type Screen =
   | 'landing'
   | 'auth'
+  | 'admin-auth'
   | 'dashboard'
   | 'report-lost'
   | 'report-found'

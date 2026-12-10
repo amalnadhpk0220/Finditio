@@ -22,9 +22,20 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     credentials: 'same-origin',
     headers,
   });
-  const data = await res.json().catch(() => ({}));
+  const rawText = await res.text();
+  let data: unknown = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      if (res.ok) {
+        throw new Error(`Unexpected non-JSON response from ${url}`);
+      }
+      data = {};
+    }
+  }
   if (!res.ok) {
-    const errPayload = data as Partial<ApiErrorPayload>;
+    const errPayload = (data && typeof data === 'object' ? data : {}) as Partial<ApiErrorPayload>;
     throw new Error(errPayload.error?.message || `Request failed (${res.status})`);
   }
   return data as T;
@@ -44,6 +55,12 @@ export const api = {
 
   login: (payload: { email: string; password: string }) =>
     request<{ profile: Profile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminLogin: (payload: { email: string; password: string }) =>
+    request<{ profile: Profile }>('/api/auth/admin-login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -119,7 +136,20 @@ export const api = {
       claims: Array<Claim & { match: EnrichedMatch | null; secret_details: string | null }>;
       reports: Report[];
       matches: EnrichedMatch[];
+      whitelist: Array<{ campus_id: string; full_name: string; created_at: string }>;
     }>('/api/admin/overview'),
+
+  addWhitelistEntry: (payload: { campus_id: string; full_name: string }) =>
+    request<{ ok: boolean; whitelist: Array<{ campus_id: string; full_name: string; created_at: string }> }>('/api/admin/whitelist', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  removeWhitelistEntry: (campusId: string) =>
+    request<{ ok: boolean; whitelist: Array<{ campus_id: string; full_name: string; created_at: string }> }>(
+      `/api/admin/whitelist/${encodeURIComponent(campusId)}`,
+      { method: 'DELETE' },
+    ),
 
   confirmRecovery: (claimId: string, decision: 'approve' | 'reject', note?: string) =>
     request<{ claim: Claim }>(`/api/recovery/${encodeURIComponent(claimId)}`, {

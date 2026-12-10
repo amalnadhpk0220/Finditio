@@ -18,7 +18,7 @@ import {
 } from './security/middleware.ts';
 
 if (!isTestEnv()) {
-  dotenv.config({ quiet: true });
+  dotenv.config({ quiet: true, override: true });
 }
 
 /**

@@ -32,6 +32,7 @@ describe('API Integration Workflow (Offline Deterministic)', () => {
 
     const regRes = await agent.post('/api/auth/register').send({
       full_name: 'Test Student',
+      campus_id: 'STUDENT001',
       email: 'student@campus.edu',
       password: 'Password123!',
     });
@@ -72,6 +73,7 @@ describe('API Integration Workflow (Offline Deterministic)', () => {
     // 2. Register finder & submit Found report with confidential secret_details
     const finderReg = await finderAgent.post('/api/auth/register').send({
       full_name: 'Sam Finder',
+      campus_id: 'STUDENT001',
       email: 'sam@campus.edu',
       password: 'Password123!',
     });
@@ -95,6 +97,7 @@ describe('API Integration Workflow (Offline Deterministic)', () => {
     // 3. Register owner & submit matching Lost report
     const ownerReg = await ownerAgent.post('/api/auth/register').send({
       full_name: 'Maya Owner',
+      campus_id: 'CAMPUS123',
       email: 'maya@campus.edu',
       password: 'Password123!',
     });
@@ -162,5 +165,40 @@ describe('API Integration Workflow (Offline Deterministic)', () => {
     const finalMatchRes = await ownerAgent.get(`/api/matches/${matchId}`);
     expect(finalMatchRes.status).toBe(200);
     expect(finalMatchRes.body.match.status).toBe('recovered');
+  });
+
+  it('enforces admin RBAC on POST /api/auth/admin-login (401 invalid, 403 student, 200 admin)', async () => {
+    const app = await createApp({ enableVite: false });
+    const adminAgent = request.agent(app);
+
+    await request(app).post('/api/auth/register').send({
+      full_name: 'Regular Student',
+      campus_id: 'STUDENT001',
+      email: 'regular@campus.edu',
+      password: 'Password123!',
+    });
+
+    const wrongPass = await adminAgent.post('/api/auth/admin-login').send({
+      email: 'admin@campus.edu',
+      password: 'WrongPassword!',
+    });
+    expect(wrongPass.status).toBe(401);
+
+    const nonAdmin = await adminAgent.post('/api/auth/admin-login').send({
+      email: 'regular@campus.edu',
+      password: 'Password123!',
+    });
+    expect(nonAdmin.status).toBe(403);
+    expect(nonAdmin.body.error.code).toBe('admin_only');
+
+    const validAdmin = await adminAgent.post('/api/auth/admin-login').send({
+      email: 'admin@campus.edu',
+      password: 'AdminPass123!',
+    });
+    expect(validAdmin.status).toBe(200);
+    expect(validAdmin.body.profile.role).toBe('admin');
+
+    const overview = await adminAgent.get('/api/admin/overview');
+    expect(overview.status).toBe(200);
   });
 });

@@ -2,11 +2,20 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 
 if (!process.env.VITEST && process.env.NODE_ENV !== 'test') {
-  dotenv.config({ quiet: true });
+  dotenv.config({ quiet: true, override: true });
+}
+
+export function normalizeSupabaseUrl(rawUrl: string): string {
+  let cleaned = rawUrl.trim().replace(/^["']|["']$/g, '');
+  const secondHttpIdx = cleaned.search(/(?<=^https?:\/\/.+)https?:\/\//i);
+  if (secondHttpIdx > 0) {
+    cleaned = cleaned.slice(0, secondHttpIdx);
+  }
+  return cleaned.replace(/\/+$/, '');
 }
 
 export function getSupabaseUrl(): string {
-  const url = (process.env.SUPABASE_URL || '').trim();
+  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || '');
   if (!url) {
     throw new Error('SUPABASE_URL is not configured in server environment.');
   }

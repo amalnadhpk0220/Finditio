@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { markReadSchema, recoveryDecisionSchema, submitClaimSchema } from '../schemas/apiSchemas.ts';
+import { markReadSchema, recoveryDecisionSchema, submitClaimSchema, whitelistEntrySchema } from '../schemas/apiSchemas.ts';
 import { requireAuth } from '../security/authContext.ts';
 import { isTestEnv, sendError } from '../security/middleware.ts';
 import {
@@ -8,8 +8,13 @@ import {
   fetchNotificationsForUser,
   submitOwnershipClaim,
 } from '../services/orchestrator.ts';
-import { getPrivilegedOrUserClient, getUserClient } from '../services/supabase.ts';
-import { markTestNotificationsRead } from '../services/testStore.ts';
+import { getPrivilegedOrUserClient } from '../services/supabase.ts';
+import {
+  addTestCampusWhitelist,
+  getTestCampusWhitelist,
+  markTestNotificationsRead,
+  removeTestCampusWhitelist,
+} from '../services/testStore.ts';
 
 export const claimRouter = Router();
 
@@ -72,7 +77,7 @@ claimRouter.post('/api/notifications/read', async (req, res) => {
     return res.json({ ok: true });
   }
 
-  const db = getUserClient(auth.token);
+  const db = getPrivilegedOrUserClient(auth.token);
   let query = db.from('notifications').update({ is_read: true }).eq('user_id', auth.user.id);
   if (parsed.data.id) {
     query = query.eq('id', parsed.data.id);
@@ -127,5 +132,70 @@ claimRouter.get('/api/admin/overview', async (req, res) => {
     return res.json(data);
   } catch (err) {
     return sendError(res, 502, 'admin_overview_failed', err instanceof Error ? err.message : 'Admin load failed.');
+  }
+});
+
+claimRouter.post('/api/admin/whitelist', async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  if (auth.user.role !== 'admin') {
+    return sendError(res, 403, 'admin_only', 'Admin role required.');
+  }
+
+  const parsed = whitelistEntrySchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return sendError(res, 400, 'validation_error', 'Campus ID and full name are required.', parsed.error.flatten());
+  }
+
+  const { campus_id: campusId, full_name: fullName } = parsed.data;
+
+  if (isTestEnv()) {
+    addTestCampusWhitelist(campusId, fullName);
+    return res.json({ ok: true, whitelist: getTestCampusWhitelist() });
+  }
+
+  try {
+    const db = getPrivilegedOrUserClient(auth.token);
+    const { error } = await db.from('campus_whitelist').upsert(
+      { campus_id: campusId.trim(), full_name: fullName.trim() },
+      { onConflict: 'campus_id' }
+    );
+    if (error) {
+      return sendError(res, 400, 'whitelist_failed', error.message);
+    }
+    const { data: updatedList } = await db.from('campus_whitelist').select('campus_id,full_name,created_at').order('created_at', { ascending: false });
+    return res.json({ ok: true, whitelist: updatedList ?? [] });
+  } catch (err) {
+    return sendError(res, 502, 'whitelist_failed', err instanceof Error ? err.message : 'Unable to update whitelist.');
+  }
+});
+
+claimRouter.delete('/api/admin/whitelist/:campusId', async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  if (auth.user.role !== 'admin') {
+    return sendError(res, 403, 'admin_only', 'Admin role required.');
+  }
+
+  const campusId = req.params.campusId;
+  if (!campusId) {
+    return sendError(res, 400, 'validation_error', 'Campus ID is required.');
+  }
+
+  if (isTestEnv()) {
+    removeTestCampusWhitelist(campusId);
+    return res.json({ ok: true, whitelist: getTestCampusWhitelist() });
+  }
+
+  try {
+    const db = getPrivilegedOrUserClient(auth.token);
+    const { error } = await db.from('campus_whitelist').delete().eq('campus_id', campusId);
+    if (error) {
+      return sendError(res, 400, 'whitelist_delete_failed', error.message);
+    }
+    const { data: updatedList } = await db.from('campus_whitelist').select('campus_id,full_name,created_at').order('created_at', { ascending: false });
+    return res.json({ ok: true, whitelist: updatedList ?? [] });
+  } catch (err) {
+    return sendError(res, 502, 'whitelist_delete_failed', err instanceof Error ? err.message : 'Unable to remove whitelist entry.');
   }
 });

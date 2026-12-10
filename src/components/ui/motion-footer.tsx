@@ -233,10 +233,10 @@ export function CinematicFooter({ onNavigate }: CinematicFooterProps) {
               </MagneticButton>
               <MagneticButton
                 type="button"
-                onClick={() => onNavigate('admin')}
+                onClick={() => onNavigate('admin-auth')}
                 className="footer-glass-pill px-6 py-2.5 rounded-full text-slate-300 font-medium text-xs md:text-sm hover:text-white"
               >
-                Admin Recovery Desk
+                Admin Portal Login
               </MagneticButton>
             </div>
           </div>

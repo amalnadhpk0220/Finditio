@@ -17,6 +17,11 @@ export interface SealedSessionPayload {
   access_token: string;
   refresh_token: string;
   expires_at?: number;
+  admin_session?: {
+    id: string;
+    email: string;
+    full_name: string;
+  };
 }
 
 /**
@@ -50,10 +55,25 @@ export function unsealSessionPayload(token: string): SealedSessionPayload | null
     const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
     const parsed = JSON.parse(decrypted) as Partial<SealedSessionPayload>;
     if (!parsed.access_token || typeof parsed.access_token !== 'string') return null;
+
+    const adminSession =
+      parsed.admin_session &&
+      typeof parsed.admin_session === 'object' &&
+      typeof parsed.admin_session.id === 'string' &&
+      typeof parsed.admin_session.email === 'string' &&
+      typeof parsed.admin_session.full_name === 'string'
+        ? {
+            id: parsed.admin_session.id,
+            email: parsed.admin_session.email,
+            full_name: parsed.admin_session.full_name,
+          }
+        : undefined;
+
     return {
       access_token: parsed.access_token,
       refresh_token: typeof parsed.refresh_token === 'string' ? parsed.refresh_token : '',
       expires_at: typeof parsed.expires_at === 'number' ? parsed.expires_at : undefined,
+      admin_session: adminSession,
     };
   } catch {
     return null;

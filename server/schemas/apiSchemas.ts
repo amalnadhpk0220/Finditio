@@ -117,3 +117,8 @@ export const recoveryDecisionSchema = z.object({
   decision: z.enum(['approve', 'reject']).default('approve'),
   note: optionalCleanString(500),
 });
+
+export const whitelistEntrySchema = z.object({
+  campus_id: cleanString(1, 60, 'Campus ID'),
+  full_name: cleanString(1, 80, 'Full Name'),
+});

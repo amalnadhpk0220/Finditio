@@ -11,6 +11,8 @@ export function sanitizeErrorMessage(raw: string): string {
     process.env.SUPABASE_PUBLISHABLE_KEY,
     process.env.SUPABASE_URL,
     process.env.SESSION_SECRET,
+    process.env.ADMIN_PASSWORD,
+    process.env.ADMIN_PASSWORD_HASH,
   ];
   for (const s of secrets) {
     const trimmed = (s || '').trim();

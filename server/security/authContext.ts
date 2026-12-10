@@ -43,6 +43,24 @@ export async function resolveSession(
     return null;
   }
 
+  if (payload.access_token === '__admin_portal__' && payload.admin_session) {
+    const configuredEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    if (configuredEmail && payload.admin_session.email.toLowerCase() === configuredEmail) {
+      return {
+        user: {
+          id: payload.admin_session.id,
+          full_name: payload.admin_session.full_name,
+          email: payload.admin_session.email,
+          role: 'admin',
+          created_at: new Date().toISOString(),
+        },
+        token: '',
+      };
+    }
+    clearSessionCookie(req, res);
+    return null;
+  }
+
   const user = await verifyBearerToken(payload.access_token);
   if (user) {
     return { user, token: payload.access_token };

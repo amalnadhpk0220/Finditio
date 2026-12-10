@@ -23,26 +23,35 @@ export default function App() {
   const [geminiConfigured, setGeminiConfigured] = useState(false);
 
   const refreshAll = useCallback(async (activeUser: Profile | null) => {
-    try {
-      const [healthRes, reportsRes, matchesRes, activityRes] = await Promise.all([
-        api.getHealth(),
-        api.getReports(),
-        api.getMatches(),
-        api.getAgentActivity(),
-      ]);
-      setGeminiConfigured(healthRes.ai.gemini_key_set);
-      setReports(reportsRes.reports);
-      setMatches(matchesRes.matches);
-      setAgentEvents(activityRes.events);
+    const [healthRes, reportsRes, matchesRes, activityRes] = await Promise.allSettled([
+      api.getHealth(),
+      api.getReports(),
+      api.getMatches(),
+      api.getAgentActivity(),
+    ]);
 
-      if (activeUser) {
+    if (healthRes.status === 'fulfilled') {
+      setGeminiConfigured(Boolean(healthRes.value?.ai?.gemini_key_set));
+    }
+    if (reportsRes.status === 'fulfilled') {
+      setReports(Array.isArray(reportsRes.value?.reports) ? reportsRes.value.reports : []);
+    }
+    if (matchesRes.status === 'fulfilled') {
+      setMatches(Array.isArray(matchesRes.value?.matches) ? matchesRes.value.matches : []);
+    }
+    if (activityRes.status === 'fulfilled') {
+      setAgentEvents(Array.isArray(activityRes.value?.events) ? activityRes.value.events : []);
+    }
+
+    if (activeUser) {
+      try {
         const notifRes = await api.getNotifications();
-        setNotifications(notifRes.notifications);
-      } else {
-        setNotifications([]);
+        setNotifications(Array.isArray(notifRes?.notifications) ? notifRes.notifications : []);
+      } catch {
+        // Keep existing notifications if refresh fails transiently
       }
-    } catch {
-      // Initial load error handled softly
+    } else {
+      setNotifications([]);
     }
   }, []);
 
@@ -94,11 +103,24 @@ export default function App() {
     await refreshAll(user);
   };
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
-  const selectedMatch = matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null;
+  const handleNavigate = (nextScreen: Screen) => {
+    if (nextScreen === 'admin-auth' && user?.role === 'admin') {
+      setScreen('admin');
+      return;
+    }
+    setScreen(nextScreen);
+  };
+
+  const safeReports = Array.isArray(reports) ? reports : [];
+  const safeMatches = Array.isArray(matches) ? matches : [];
+  const safeNotifications = Array.isArray(notifications) ? notifications : [];
+  const safeAgentEvents = Array.isArray(agentEvents) ? agentEvents : [];
+
+  const unreadCount = safeNotifications.filter((n) => !n.is_read).length;
+  const selectedMatch = safeMatches.find((m) => m.id === selectedMatchId) ?? safeMatches[0] ?? null;
 
   const isLanding = screen === 'landing';
-  const isAuthView = screen === 'auth' || (screen === 'dashboard' && !user);
+  const isAuthView = screen === 'auth' || screen === 'admin-auth' || (screen === 'dashboard' && !user);
   const isCinematicWorkspace =
     screen === 'matches' || screen === 'match-detail' || screen === 'report-lost' || screen === 'report-found';
   const isDarkTheme = isLanding || isAuthView || isCinematicWorkspace;
@@ -121,22 +143,25 @@ export default function App() {
         user={user}
         unreadCount={unreadCount}
         darkTheme={isDarkTheme}
-        onNavigate={setScreen}
+        onNavigate={handleNavigate}
         onLogout={handleLogout}
       />
 
       {isLanding ? (
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <LandingPage
-            reports={reports}
-            matches={matches}
-            onNavigate={setScreen}
+            reports={safeReports}
+            matches={safeMatches}
+            onNavigate={handleNavigate}
             onSelectMatch={handleSelectMatch}
           />
         </main>
       ) : isAuthView ? (
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-          <AuthPage onAuthenticated={handleAuthenticated} />
+          <AuthPage
+            initialMode={screen === 'admin-auth' ? 'admin' : 'login'}
+            onAuthenticated={handleAuthenticated}
+          />
         </main>
       ) : (
         <div className="relative flex-1 overflow-x-hidden">
@@ -152,9 +177,9 @@ export default function App() {
                 {screen === 'dashboard' && user && (
                   <DashboardPage
                     user={user}
-                    reports={reports}
-                    matches={matches}
-                    notifications={notifications}
+                    reports={safeReports}
+                    matches={safeMatches}
+                    notifications={safeNotifications}
                     onNavigate={setScreen}
                     onSelectMatch={handleSelectMatch}
                     onScanMatches={handleScanMatches}
@@ -180,7 +205,7 @@ export default function App() {
                 )}
                 {screen === 'matches' && (
                   <MatchesPage
-                    matches={matches}
+                    matches={safeMatches}
                     onSelectMatch={handleSelectMatch}
                     onScanMatches={handleScanMatches}
                   />
@@ -196,7 +221,7 @@ export default function App() {
                 )}
                 {screen === 'notifications' && (
                   <NotificationsPage
-                    notifications={notifications}
+                    notifications={safeNotifications}
                     onRefresh={() => refreshAll(user)}
                     onSelectMatch={handleSelectMatch}
                   />
@@ -211,7 +236,7 @@ export default function App() {
               </div>
 
               <div className="lg:col-span-4 lg:sticky lg:top-24">
-                <AgentActivityPanel events={agentEvents} geminiConfigured={geminiConfigured} />
+                <AgentActivityPanel events={safeAgentEvents} geminiConfigured={geminiConfigured} />
               </div>
             </div>
           </main>

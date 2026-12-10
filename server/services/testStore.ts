@@ -74,6 +74,26 @@ export function resetTestStore(): void {
   seedDefaultAdmin();
 }
 
+const campusWhitelist = new Map<string, string>(); // campus_id -> full_name
+campusWhitelist.set('STUDENT001', 'Test Student');
+campusWhitelist.set('CAMPUS123', 'Default Student');
+
+export function getTestCampusWhitelist(): Array<{ campus_id: string; full_name: string; created_at: string }> {
+  return Array.from(campusWhitelist.entries()).map(([campus_id, full_name]) => ({
+    campus_id,
+    full_name,
+    created_at: new Date().toISOString(),
+  }));
+}
+
+export function addTestCampusWhitelist(campusId: string, fullName: string): void {
+  campusWhitelist.set(campusId.trim(), fullName.trim());
+}
+
+export function removeTestCampusWhitelist(campusId: string): void {
+  campusWhitelist.delete(campusId.trim());
+}
+
 export function registerTestUser(params: {
   fullName: string;
   email: string;
